@@ -1,0 +1,24 @@
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# 用户特定设置（每台机器不同）
+UserSettings/
+
+# IDE 相关（可选，团队统一 IDE 时可保留）
+.idea/
+.vsconfig
+
+# 可由 Unity 重新生成的项目文件
+*.csproj
+*.sln
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+
+# 其他
+UpgradeLog.htm
