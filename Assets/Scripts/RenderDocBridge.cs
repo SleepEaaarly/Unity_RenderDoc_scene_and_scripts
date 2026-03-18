@@ -44,6 +44,10 @@ public static class RenderDocBridge
     private static extern int bridge_init();
 
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int bridge_init_ex(
+        [MarshalAs(UnmanagedType.LPStr)] string soPath);
+
+    [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
     private static extern int bridge_is_attached();
 
     [DllImport(LIB_NAME, CallingConvention = CallingConvention.Cdecl)]
@@ -212,6 +216,68 @@ public static class RenderDocBridge
         {
             Debug.LogError($"{TAG} bridge_init entry point not found! " +
                 $"Library version mismatch? Exception: {e.Message}");
+            _initialized = false;
+        }
+
+        return _initialized;
+#else
+        Debug.Log($"{TAG} RenderDoc bridge is only available on Android device. Skipping initialization.");
+        return false;
+#endif
+    }
+
+    /// <summary>
+    /// 初始化 RenderDoc API（离线/独立模式）。
+    /// 与 Initialize() 的区别：支持传入自定义 .so 路径，适用于手机脱离 PC 的独立捕获。
+    /// 内部会按以下优先级尝试加载：
+    ///   1. 调用者传入的自定义路径
+    ///   2. APK 内的 lib 目录（Android 自动解压的 .so）
+    ///   3. RTLD_DEFAULT（进程中已存在的库）
+    /// </summary>
+    /// <param name="soPath">libVkLayer_GLES_RenderDoc.so 的完整路径，传 null 表示自动搜索</param>
+    /// <returns>true = 初始化成功, false = 失败</returns>
+    public static bool InitializeEx(string soPath = null)
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (_initialized)
+        {
+            Debug.Log($"{TAG} Already initialized.");
+            return true;
+        }
+
+        Debug.Log($"{TAG} Initializing RenderDoc API (standalone mode)...");
+        if (!string.IsNullOrEmpty(soPath))
+        {
+            Debug.Log($"{TAG} Custom .so path: {soPath}");
+        }
+
+        try
+        {
+            int result = bridge_init_ex(soPath);
+            _initialized = (result == 1);
+
+            if (_initialized)
+            {
+                bridge_get_api_version(out int major, out int minor, out int patch);
+                Debug.Log($"{TAG} RenderDoc API loaded successfully (standalone)! Version: {major}.{minor}.{patch}");
+            }
+            else
+            {
+                Debug.LogWarning($"{TAG} bridge_init_ex() returned {result}. " +
+                    "RenderDoc library could not be loaded. " +
+                    "Ensure libVkLayer_GLES_RenderDoc.so is in Plugins/Android/libs/arm64-v8a/.");
+            }
+        }
+        catch (DllNotFoundException e)
+        {
+            Debug.LogError($"{TAG} librenderdoc_bridge.so not found! " +
+                $"Ensure it's placed in Plugins/Android/libs/arm64-v8a/. Exception: {e.Message}");
+            _initialized = false;
+        }
+        catch (EntryPointNotFoundException e)
+        {
+            Debug.LogError($"{TAG} bridge_init_ex entry point not found! " +
+                $"Need to recompile librenderdoc_bridge.so with standalone support. Exception: {e.Message}");
             _initialized = false;
         }
 
